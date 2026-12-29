@@ -2,10 +2,10 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Accordatore Vocale Accessibile v1.1.0</title>
-  
-  <!-- Configurazione PWA completa -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accordatore Vocale Accessibile</title>
+
+  <!-- Configurazione PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,490 +14,364 @@
   <link rel="apple-touch-icon" href="icon-192.png">
 
   <style>
-    html, body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background-color: #000000;
-      color: #ffffff;
-      font-family: system-ui, -apple-system, sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: #000; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+    body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    h1, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    button { font: inherit; color: #fff; cursor: pointer; }
+    button:focus-visible { outline: 5px solid #ffd54f; outline-offset: -8px; }
     #touchZone {
-      width: 100vw;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      text-align: center;
-      box-sizing: border-box;
-      padding: 20px;
-      touch-action: none;
+      flex: 1; width: 100%; min-height: 340px; padding: 16px; border: 0; background: #000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      text-align: center; touch-action: none; user-select: none; -webkit-user-select: none;
     }
-
-    #touchZone:active {
-      background-color: #1a1a1a;
+    #touchZone:active { background: #1a1a1a; }
+    .mode { font-size: 1.4rem; font-weight: 600; color: #00ffcc; border: 1px solid #00ffcc; border-radius: 20px; padding: 6px 18px; }
+    .gauge {
+      display: block; width: 92%; max-width: 600px; height: 110px; position: relative;
+      background: linear-gradient(to right, #f00 0%, #f70 20%, #ff0 35%, #0f0 50%, #ff0 65%, #f70 80%, #f00 100%);
+      border: 4px solid #fff; border-radius: 12px; overflow: hidden;
     }
-
-    .mode-badge {
-      font-size: 1.5rem;
-      font-weight: 600;
-      color: #00ffcc;
-      text-transform: uppercase;
-      letter-spacing: 2px;
-      margin-bottom: 15px;
-      background-color: rgba(0, 255, 204, 0.1);
-      padding: 8px 20px;
-      border-radius: 20px;
-      border: 1px solid #00ffcc;
-    }
-
-    .gauge-container {
-      width: 90%;
-      max-width: 600px;
-      height: 120px;
-      margin-bottom: 25px;
-      position: relative;
-      background: linear-gradient(
-        to right,
-        #ff0000 0%,
-        #ff7700 20%,
-        #ffff00 35%,
-        #00ff00 50%,
-        #ffff00 65%,
-        #ff7700 80%,
-        #ff0000 100%
-      );
-      border: 4px solid #ffffff;
-      border-radius: 12px;
-      box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
-      overflow: hidden;
-    }
-
-    .gauge-center-line {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      width: 4px;
-      height: 100%;
-      background-color: #ffffff;
-      transform: translateX(-50%);
-      z-index: 1;
-      opacity: 0.6;
-    }
-
-    .gauge-needle {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      width: 10px;
-      height: 100%;
-      background-color: #ffffff;
-      box-shadow: 0 0 10px #000000;
-      transform: translateX(-50%);
-      z-index: 2;
-    }
-
-    .status-large {
-      font-size: 3.5rem;
-      font-weight: bold;
-      margin-bottom: 10px;
-    }
-
-    .sub-status {
-      font-size: 1.8rem;
-      color: #aaaaaa;
-    }
+    .gauge span { position: absolute; top: 0; left: 50%; height: 100%; transform: translateX(-50%); display: block; }
+    .center-line { width: 4px; background: #fff; opacity: .6; }
+    #needle { width: 12px; background: #fff; box-shadow: 0 0 10px #000; transition: left .12s linear; }
+    #mainStatus { font-size: 3rem; font-weight: bold; }
+    #subStatus { font-size: 1.7rem; color: #ccc; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 6px; }
+    .controls button { min-height: 76px; font-size: 1.1rem; font-weight: bold; background: #0d47a1; border: 3px solid #fff; border-radius: 12px; }
+    footer { font-size: .8rem; color: #bbb; text-align: right; padding: 0 8px 6px; }
   </style>
 </head>
 <body>
+<h1>Accordatore Vocale Accessibile</h1>
 
-<div id="touchZone" role="button" tabindex="0">
-  <div class="mode-badge" id="modeDisplay">CROMATICO</div>
-  <div class="gauge-container" id="gaugeBox">
-    <div class="gauge-center-line"></div>
-    <div class="gauge-needle" id="gaugeNeedle"></div>
-  </div>
-  <div class="status-large" id="mainStatus">TOCCA PER AVVIARE</div>
-  <div class="sub-status" id="subStatus">Scorri ai lati per cambiare strumento</div>
+<button id="touchZone" type="button" aria-label="Avvia o ripeti">
+  <span class="mode" id="modeDisplay" aria-hidden="true"></span>
+  <span class="gauge" aria-hidden="true"><span class="center-line"></span><span id="needle"></span></span>
+  <span id="mainStatus" aria-hidden="true">TOCCA PER AVVIARE</span>
+  <span id="subStatus" aria-hidden="true">Scorri ai lati: strumento. Su o giù: corda.</span>
+</button>
+
+<div class="controls">
+  <button type="button" id="instrumentButton"></button>
+  <button type="button" id="stringButton"></button>
+  <button type="button" id="voiceButton"></button>
 </div>
+<div id="live" class="sr-only" aria-live="assertive"></div>
+<footer>BREVETTO MECCANICO 1.2.0 – 1894</footer>
 
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(err => console.error(err));
-    });
-  }
-
-  const touchZone = document.getElementById('touchZone');
-  const mainStatus = document.getElementById('mainStatus');
-  const subStatus = document.getElementById('subStatus');
-  const modeDisplay = document.getElementById('modeDisplay');
-  const gaugeNeedle = document.getElementById('gaugeNeedle');
-
-  let audioCtx = null;
-  let analyser = null;
-  let isRunning = false;
-  let isSpeaking = false; // Flag globale per disabilitare l'ascolto durante QUALSIASI pronuncia
-
+<script id="logica">
+  const A4 = 440;
   const noteNames = ["Do", "Do diesis", "Re", "Re diesis", "Mi", "Fa", "Fa diesis", "Sol", "Sol diesis", "La", "La diesis", "Si"];
+  // Arpa celtica con tutte le levette abbassate: Mi bemolle maggiore
+  const HARP = { 0: "Do", 2: "Re", 3: "Mi bemolle", 5: "Fa", 7: "Sol", 8: "La bemolle", 10: "Si bemolle" };
 
-  const MODALITA_STRUMENTI = [
-    { id: "cromatico", nome: "Cromatico", corde: [] },
-    { 
-      id: "chitarra", 
-      nome: "Chitarra", 
-      corde: [
-        { numero: 1, nota: "Mi", freq: 329.63 },
-        { numero: 2, nota: "Si", freq: 246.94 },
-        { numero: 3, nota: "Sol", freq: 196.00 },
-        { numero: 4, nota: "Re", freq: 146.83 },
-        { numero: 5, nota: "La", freq: 110.00 },
-        { numero: 6, nota: "Mi", freq: 82.41 }
-      ]
-    },
-    { 
-      id: "ukulele", 
-      nome: "Ukulele", 
-      corde: [
-        { numero: 1, nota: "La", freq: 440.00 },
-        { numero: 2, nota: "Mi", freq: 329.63 },
-        { numero: 3, nota: "Do", freq: 261.63 },
-        { numero: 4, nota: "Sol", freq: 392.00 }
-      ]
-    },
-    { 
-      id: "basso", 
-      nome: "Basso", 
-      corde: [
-        { numero: 1, nota: "Sol", freq: 98.00 },
-        { numero: 2, nota: "Re", freq: 73.42 },
-        { numero: 3, nota: "La", freq: 55.00 },
-        { numero: 4, nota: "Mi", freq: 41.20 }
-      ]
-    }
+  const midiToFreq = m => A4 * Math.pow(2, (m - 69) / 12);
+  const freqToMidi = f => 69 + 12 * Math.log2(f / A4);
+  const octave = m => Math.floor(m / 12) - 1;
+
+  const string = (numero, nota, midi) => ({ label: `Corda ${numero} ${nota}`, midi });
+  const INSTRUMENTS = [
+    { id: "arpa", nome: "Arpa celtica", min: 30, max: 3300,
+      choices: Object.entries(HARP).map(([pc, nota]) => ({ label: nota, pc: Number(pc) })) },
+    { id: "cromatico", nome: "Cromatico", min: 30, max: 3300, choices: [] },
+    { id: "chitarra", nome: "Chitarra", min: 55, max: 1000,
+      choices: [string(1, "Mi", 64), string(2, "Si", 59), string(3, "Sol", 55), string(4, "Re", 50), string(5, "La", 45), string(6, "Mi", 40)] },
+    { id: "ukulele", nome: "Ukulele", min: 150, max: 1200,
+      choices: [string(1, "La", 69), string(2, "Mi", 64), string(3, "Do", 60), string(4, "Sol", 67)] },
+    { id: "basso", nome: "Basso", min: 30, max: 400,
+      choices: [string(1, "Sol", 43), string(2, "Re", 38), string(3, "La", 33), string(4, "Mi", 28)] }
   ];
 
-  let indexModalita = 0;
-
-  let lastValidNote = "";
-  let lastValidStatus = "";
-  let lastValidCorda = "";
-  let lastValidTime = 0;
-  let lastSpokenPhrase = "";
-
-  let currentPosPercent = 50;
-  let targetPosPercent = 50;
-  let currentCentsFiltered = 0;
-
-  const SOGLIA_VOLUME = 0.015;
-  let voceItaliana = null;
-
-  function scegliVoceItaliana() {
-    if (!("speechSynthesis" in window)) return;
-    const voci = window.speechSynthesis.getVoices();
-    if (!voci || voci.length === 0) return;
-
-    const italiane = voci.filter(v => v.lang && v.lang.toLowerCase().startsWith("it"));
-    if (italiane.length === 0) return;
-
-    const preferite = [/\belsa\b/i, /\b(alice|federica|paola|lucia|carla|sofia|elisa|silvia|serena)\b/i, /female|donna|femminile/i];
-    for (const pattern of preferite) {
-      const trovata = italiane.find(v => pattern.test(v.name));
-      if (trovata) { voceItaliana = trovata; return; }
-    }
-    voceItaliana = italiane[0];
-  }
-
-  if ("speechSynthesis" in window) {
-    scegliVoceItaliana();
-    window.speechSynthesis.onvoiceschanged = scegliVoceItaliana;
-  }
-
-  // Funzione centralizzata di sintesi: blocca l'ascolto IMMEDIATAMENTE
-  function parla(testo) {
-    if (!("speechSynthesis" in window)) return;
-
-    // Imposta immediatamente il flag a true PRIMA di cancellare o inviare la nuova frase
-    isSpeaking = true;
-
-    scegliVoceItaliana();
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(testo);
-    utterance.lang = "it-IT";
-    if (voceItaliana) utterance.voice = voceItaliana;
-    utterance.rate = 0.95;
-    utterance.pitch = 1.05;
-
-    utterance.onstart = () => {
-      isSpeaking = true;
-    };
-
-    // Sblocca l'ascolto solo 350 ms DOPO la fine della pronuncia per dissipare l'eco
-    utterance.onend = () => {
-      setTimeout(() => {
-        isSpeaking = false;
-      }, 350);
-    };
-
-    utterance.onerror = () => {
-      isSpeaking = false;
-    };
-
-    window.speechSynthesis.speak(utterance);
-  }
-
-  function cambiaModalita(direzione) {
-    indexModalita = (indexModalita + direzione + MODALITA_STRUMENTI.length) % MODALITA_STRUMENTI.length;
-    const strum = MODALITA_STRUMENTI[indexModalita];
-    modeDisplay.textContent = strum.nome.toUpperCase();
-    lastSpokenPhrase = "";
-    // Annuncio dello strumento: parla() muta subito il microfono
-    parla(strum.nome);
-  }
-
-  function gestisciAnnuncioVocale(nota, stato, infoCorda) {
-    if (isSpeaking) return;
-
-    const statoParlato = stato === "troppo bassa"
-      ? "troppo basso"
-      : stato === "troppo alta"
-        ? "troppo alto"
-        : "accordato";
-
-    let frase = "";
-    if (infoCorda) {
-      frase = `Corda ${infoCorda.numero} ${infoCorda.nota}, ${statoParlato}`;
+  // Nota o corda di riferimento. lock = indice in choices, -1 = automatico
+  function findTarget(freq, instrument, lock) {
+    const midi = freqToMidi(freq);
+    const choice = instrument.choices[lock];
+    let target, label;
+    if (instrument.id === "arpa") {
+      let best = null;
+      for (let m = Math.round(midi) - 7; m <= Math.round(midi) + 7; m++) {
+        const pc = ((m % 12) + 12) % 12;
+        if (!(pc in HARP) || (choice && pc !== choice.pc)) continue;
+        if (best === null || Math.abs(m - midi) < Math.abs(best - midi)) best = m;
+      }
+      target = best;
+      label = `${HARP[((best % 12) + 12) % 12]} ${octave(best)}`;
+    } else if (instrument.id === "cromatico") {
+      target = Math.round(midi);
+      label = `${noteNames[((target % 12) + 12) % 12]} ${octave(target)}`;
     } else {
-      frase = `${nota}, ${statoParlato}`;
+      const s = choice || instrument.choices.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a);
+      target = s.midi;
+      label = s.label;
     }
-
-    if (frase !== lastSpokenPhrase) {
-      parla(frase);
-      lastSpokenPhrase = frase;
-    }
+    return { key: `${label}|${target}`, label, cents: 100 * (midi - target) };
   }
 
-  function getNoteFromFrequency(freq) {
-    const strum = MODALITA_STRUMENTI[indexModalita];
-    
-    let cordaTrovata = null;
-    if (strum.corde.length > 0) {
-      let minDiff = Infinity;
-      for (const c of strum.corde) {
-        const diff = Math.abs(1200 * Math.log2(freq / c.freq));
-        if (diff < minDiff) {
-          minDiff = diff;
-          cordaTrovata = c;
-        }
+  // Frequenza fondamentale con l'algoritmo YIN; -1 se non c'è un suono affidabile
+  function detectPitch(buf, sampleRate, minFreq, maxFreq) {
+    let energy = 0;
+    for (let i = 0; i < buf.length; i++) energy += buf[i] * buf[i];
+    if (Math.sqrt(energy / buf.length) < 0.005) return -1;
+
+    const tauMin = Math.max(2, Math.floor(sampleRate / maxFreq));
+    const tauMax = Math.ceil(sampleRate / minFreq) + 1;
+    const W = Math.min(4096, buf.length - tauMax);
+    const d = new Float32Array(tauMax + 1);
+    let sum = 0;
+    d[0] = 1;
+    for (let tau = 1; tau <= tauMax; tau++) {
+      let diff = 0;
+      for (let i = 0; i < W; i++) {
+        const delta = buf[i] - buf[i + tau];
+        diff += delta * delta;
       }
+      sum += diff;
+      d[tau] = sum ? diff * tau / sum : 1;
     }
-
-    const A4 = 440;
-    const noteNum = 12 * (Math.log(freq / A4) / Math.log(2)) + 69;
-    const roundedNote = Math.round(noteNum);
-    const noteIndex = (roundedNote % 12 + 12) % 12;
-    
-    let exactFreq = A4 * Math.pow(2, (roundedNote - 69) / 12);
-    if (cordaTrovata) {
-      exactFreq = cordaTrovata.freq;
-    }
-
-    const cents = Math.floor(1200 * Math.log2(freq / exactFreq));
-    
-    return {
-      name: cordaTrovata ? cordaTrovata.nota : noteNames[noteIndex],
-      cents: cents,
-      cordaInfo: cordaTrovata
-    };
+    let tau = tauMin;
+    while (tau < tauMax && d[tau] >= 0.15) tau++;
+    if (tau >= tauMax) return -1;
+    while (tau + 1 < tauMax && d[tau + 1] < d[tau]) tau++;
+    const a = d[tau - 1], b = d[tau], c = d[tau + 1];
+    const curve = a + c - 2 * b;
+    return sampleRate / (curve ? tau + (a - c) / (2 * curve) : tau);
   }
 
-  function autoCorrelate(buffer, sampleRate) {
-    const SIZE = buffer.length;
-    let rms = 0;
-    for (let i = 0; i < SIZE; i++) {
-      const val = buffer[i];
-      rms += val * val;
-    }
-    rms = Math.sqrt(rms / SIZE);
-
-    if (rms < SOGLIA_VOLUME) return -1;
-
-    let r1 = 0, r2 = SIZE - 1, thres = 0.2;
-    for (let i = 0; i < SIZE / 2; i++) {
-      if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
-    }
-    for (let i = 1; i < SIZE / 2; i++) {
-      if (Math.abs(buffer[SIZE - i]) < thres) { r2 = SIZE - i; break; }
-    }
-
-    const buf2 = buffer.slice(r1, r2);
-    const c = new Array(buf2.length).fill(0);
-    for (let i = 0; i < buf2.length; i++) {
-      for (let j = 0; j < buf2.length - i; j++) {
-        c[i] = c[i] + buf2[j] * buf2[j + i];
-      }
-    }
-
-    let d = 0;
-    while (c[d] > c[d + 1]) d++;
-    let maxval = -1, maxpos = -1;
-    for (let i = d; i < buf2.length; i++) {
-      if (c[i] > maxval) {
-        maxval = c[i];
-        maxpos = i;
-      }
-    }
-    let T0 = maxpos;
-
-    const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
-    const a = (x1 + x3 - 2 * x2) / 2;
-    const b = (x3 - x1) / 2;
-    if (a) T0 = T0 - b / (2 * a);
-
-    return sampleRate / T0;
+  // Frase breve: nota, stato, azione da compiere
+  function describe(label, cents) {
+    const c = Math.round(cents);
+    if (Math.abs(c) <= 5) return { state: "ok", text: `${label}, accordato`, screen: "ACCORDATO" };
+    const low = c < 0;
+    const amount = Math.abs(c) >= 100 ? "molto " + (low ? "basso" : "alto") : `${low ? "basso" : "alto"} di ${Math.abs(c)}`;
+    const action = low ? "Tira" : "Allenta";
+    return { state: low ? "low" : "high", text: `${label}, ${amount}. ${action}.`, screen: `${amount.toUpperCase()}: ${action.toUpperCase()}` };
   }
-
-  function updatePitch() {
-    // Se l'app sta parlando per QUALSIASI motivo, ignora completamente l'input microfonico
-    if (!isSpeaking && audioCtx && audioCtx.state === 'running') {
-      const buf = new Float32Array(2048);
-      analyser.getFloatTimeDomainData(buf);
-      const freq = autoCorrelate(buf, audioCtx.sampleRate);
-
-      if (freq !== -1 && freq > 30 && freq < 2000) {
-        const note = getNoteFromFrequency(freq);
-        
-        currentCentsFiltered += (note.cents - currentCentsFiltered) * 0.25;
-
-        let stato = "";
-        if (Math.abs(currentCentsFiltered) <= 6) {
-          stato = "accordato";
-        } else if (currentCentsFiltered < -6) {
-          stato = "troppo bassa";
-        } else {
-          stato = "troppo alta";
-        }
-
-        const centsClamped = Math.max(-50, Math.min(50, currentCentsFiltered));
-        targetPosPercent = ((centsClamped + 50) / 100) * 100;
-
-        if (note.cordaInfo) {
-          mainStatus.textContent = `Corda ${note.cordaInfo.numero}: ${note.name}`;
-        } else {
-          mainStatus.textContent = `${note.name}`;
-        }
-        subStatus.textContent = stato.toUpperCase();
-
-        lastValidNote = note.name;
-        lastValidStatus = stato;
-        lastValidCorda = note.cordaInfo;
-        lastValidTime = Date.now();
-
-        gestisciAnnuncioVocale(note.name, stato, note.cordaInfo);
-      } else {
-        if (Date.now() - lastValidTime > 3000) {
-          mainStatus.textContent = "ASCOLTO...";
-          subStatus.textContent = "Scorri ai lati per cambiare strumento";
-          targetPosPercent = 50;
-          lastSpokenPhrase = "";
-        }
-      }
-    }
-
-    currentPosPercent += (targetPosPercent - currentPosPercent) * 0.15;
-    gaugeNeedle.style.left = `${currentPosPercent.toFixed(2)}%`;
-
-    if (isRunning) {
-      requestAnimationFrame(updatePitch);
-    }
-  }
-
-  async function startTuner() {
-    try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } 
-      });
-      const source = audioCtx.createMediaStreamSource(stream);
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 2048;
-      source.connect(analyser);
-
-      isRunning = true;
-      parla(`Accordatore attivo. ${MODALITA_STRUMENTI[indexModalita].nome}`);
-      updatePitch();
-    } catch (err) {
-      alert("Errore microfono: " + err.message);
-    }
-  }
-
-  let touchStartX = 0;
-  let touchStartY = 0;
-
-  touchZone.addEventListener('touchstart', (e) => {
-    touchStartX = e.changedTouches[0].screenX;
-    touchStartY = e.changedTouches[0].screenY;
-  }, { passive: true });
-
-  touchZone.addEventListener('touchend', (e) => {
-    const touchEndX = e.changedTouches[0].screenX;
-    const touchEndY = e.changedTouches[0].screenY;
-    const diffX = touchEndX - touchStartX;
-    const diffY = touchEndY - touchStartY;
-
-    if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY)) {
-      if (diffX < 0) {
-        cambiaModalita(1);
-      } else {
-        cambiaModalita(-1);
-      }
-    } else if (Math.abs(diffX) < 10 && Math.abs(diffY) < 10) {
-      gestisciToccoSingolo();
-    }
-  }, { passive: true });
-
-  function gestisciToccoSingolo() {
-    if (!isRunning) {
-      startTuner();
-    } else {
-      const tempoTrascorso = Date.now() - lastValidTime;
-      if (lastValidNote && tempoTrascorso < 4000) {
-        const statoParlato = lastValidStatus === "troppo bassa"
-          ? "troppo basso"
-          : lastValidStatus === "troppo alta"
-            ? "troppo alto"
-            : "accordato";
-        if (lastValidCorda) {
-          parla(`Corda ${lastValidCorda.numero} ${lastValidCorda.nota}, ${statoParlato}`);
-        } else {
-          parla(`${lastValidNote}, ${statoParlato}`);
-        }
-      } else {
-        parla("Nessun suono rilevato");
-      }
-    }
-  }
-
-  touchZone.addEventListener('click', (e) => {
-    if (e.pointerType === 'mouse') {
-      gestisciToccoSingolo();
-    }
-  });
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') cambiaModalita(1);
-    if (e.key === 'ArrowLeft') cambiaModalita(-1);
-    if (e.key === ' ' || e.key === 'Enter') gestisciToccoSingolo();
-  });
 </script>
 
+<script>
+  const $ = id => document.getElementById(id);
+  const touchZone = $("touchZone"), mainStatus = $("mainStatus"), subStatus = $("subStatus"), needle = $("needle"), live = $("live");
+  const synth = window.speechSynthesis;
+
+  function load(key, fallback) {
+    try { const v = localStorage.getItem("accordatore." + key); return v === null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem("accordatore." + key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  let index = Math.max(0, INSTRUMENTS.findIndex(s => s.id === load("instrument", "arpa")));
+  let lock = -1;
+  let readerMode = load("reader", false) || !synth;
+
+  let audioCtx = null, analyser = null, buffer = null, starting = false;
+  let readings = [];       // ultime letture della stessa nota
+  let lastAnnounced = "";  // nota + stato già pronunciati
+  let lastResult = null;   // ultima frase stabile
+  let silent = 0, previousLevel = 0;
+
+  // ---- Voce ----
+  let muted = false, speechId = 0, italianVoice = null;
+
+  function chooseVoice() {
+    const italian = synth.getVoices().filter(v => v.lang.toLowerCase().startsWith("it"));
+    const preferred = ["Elsa", "Alice", "Federica", "Paola"];
+    italianVoice = preferred.map(n => italian.find(v => v.name.includes(n))).find(Boolean) || italian[0] || null;
+  }
+  if (synth) { chooseVoice(); synth.onvoiceschanged = chooseVoice; }
+
+  // Il microfono resta ignorato finché dura la frase più recente
+  function speak(text) {
+    const id = ++speechId;
+    muted = true;
+    readings = [];
+    live.textContent = "";
+    if (synth) synth.cancel();
+    const release = delay => setTimeout(() => { if (id === speechId) { muted = false; readings = []; } }, delay);
+    const estimate = 1500 + text.length * 90;
+    if (readerMode) {
+      setTimeout(() => { if (id === speechId) live.textContent = text; }, 100);
+      release(estimate);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "it-IT";
+    if (italianVoice) u.voice = italianVoice;
+    u.rate = 1;
+    u.onend = u.onerror = () => release(350);
+    synth.speak(u);
+    release(estimate + 2000); // se il browser non segnala la fine
+  }
+
+  // ---- Strumento e corda ----
+  const current = () => INSTRUMENTS[index];
+  const lockName = () => lock < 0 ? "automatica" : current().choices[lock].label;
+
+  function refresh() {
+    const s = current();
+    $("modeDisplay").textContent = s.nome.toUpperCase() + (lock < 0 ? "" : " · " + lockName());
+    $("instrumentButton").textContent = "Strumento: " + s.nome;
+    $("stringButton").textContent = (s.id === "arpa" ? "Nota: " : "Corda: ") + (s.choices.length ? lockName().replace("Corda ", "") : "nessuna");
+    $("voiceButton").textContent = "Voce: " + (readerMode ? "lettore" : "app");
+  }
+
+  function resetReadings() { readings = []; lastAnnounced = ""; lastResult = null; }
+
+  function changeInstrument(step) {
+    index = (index + step + INSTRUMENTS.length) % INSTRUMENTS.length;
+    lock = -1;
+    save("instrument", current().id);
+    resetReadings();
+    refresh();
+    speak(current().nome);
+  }
+
+  function changeString(step) {
+    const n = current().choices.length;
+    if (!n) return speak("Nel modo cromatico non ci sono corde da scegliere.");
+    lock = ((lock + 1 + step + n + 1) % (n + 1)) - 1;
+    resetReadings();
+    refresh();
+    speak((current().id === "arpa" ? "Nota " : "Corda ") + (lock < 0 ? "automatica" : current().choices[lock].label.replace("Corda ", "")));
+  }
+
+  // ---- Ascolto ----
+  function analyse() {
+    if (muted || !audioCtx || audioCtx.state !== "running") return;
+    analyser.getFloatTimeDomainData(buffer);
+
+    // Una nuova pizzicata (livello che risale di colpo) fa ripetere l'annuncio
+    let level = 0;
+    for (let i = buffer.length - 1024; i < buffer.length; i++) level += buffer[i] * buffer[i];
+    level = Math.sqrt(level / 1024);
+    if (level > 0.02 && level > previousLevel * 2.5) { lastAnnounced = ""; readings = []; }
+    previousLevel = level;
+
+    const instrument = current();
+    const freq = detectPitch(buffer, audioCtx.sampleRate, instrument.min, instrument.max);
+    if (freq < 0) {
+      readings = [];
+      if (++silent === 8) lastAnnounced = "";
+      if (silent === 30) {
+        mainStatus.textContent = "ASCOLTO...";
+        subStatus.textContent = "Suona una corda";
+        needle.style.left = "50%";
+      }
+      return;
+    }
+    silent = 0;
+    const target = findTarget(freq, instrument, lock);
+    if (readings.length && readings[0].key !== target.key) readings = [];
+    readings.push(target);
+    if (readings.length > 5) readings.shift();
+    if (readings.length < 4) return;
+
+    const sorted = readings.map(r => r.cents).sort((a, b) => a - b);
+    if (sorted[sorted.length - 1] - sorted[0] > 15) return; // non ancora stabile
+    const middle = sorted.length >> 1;
+    const cents = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+
+    const result = describe(target.label, cents);
+    mainStatus.textContent = target.label;
+    subStatus.textContent = result.screen;
+    needle.style.left = (Math.max(-50, Math.min(50, cents)) + 50) + "%";
+    lastResult = { text: result.text, time: Date.now() };
+
+    const signature = target.key + result.state;
+    if (signature !== lastAnnounced) {
+      lastAnnounced = signature;
+      if (navigator.vibrate && result.state === "ok") navigator.vibrate([80, 60, 80]);
+      speak(result.text);
+    }
+  }
+
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && analyser) { keepAwake(); audioCtx.resume(); }
+  });
+
+  async function start() {
+    if (starting) return;
+    starting = true;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx.resume(); // necessario su iOS, dentro il gesto dell'utente
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 8192;
+      buffer = new Float32Array(analyser.fftSize);
+      audioCtx.createMediaStreamSource(stream).connect(analyser);
+      setInterval(analyse, 90);
+      keepAwake();
+      mainStatus.textContent = "ASCOLTO...";
+      subStatus.textContent = "Suona una corda";
+      speak(`Accordatore attivo. ${current().nome}.` + (current().id === "arpa" ? " Levette tutte abbassate." : ""));
+    } catch (err) {
+      starting = false;
+      mainStatus.textContent = "MICROFONO NON DISPONIBILE";
+      subStatus.textContent = "Consenti l'accesso e tocca di nuovo";
+      speak(err.name === "NotAllowedError"
+        ? "Microfono non autorizzato. Consenti l'accesso nelle impostazioni del browser, poi tocca di nuovo."
+        : "Impossibile aprire il microfono. Controlla che non sia usato da un'altra applicazione.");
+    }
+  }
+
+  function tap() {
+    if (!analyser) return start();
+    audioCtx.resume();
+    speak(lastResult && Date.now() - lastResult.time < 8000 ? lastResult.text : "Nessun suono rilevato");
+  }
+
+  // ---- Comandi ----
+  let startX = 0, startY = 0, swipedAt = 0;
+  touchZone.addEventListener("touchstart", e => {
+    startX = e.changedTouches[0].clientX;
+    startY = e.changedTouches[0].clientY;
+  }, { passive: true });
+  touchZone.addEventListener("touchend", e => {
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= 50) return;
+    swipedAt = Date.now();
+    if (Math.abs(dx) > Math.abs(dy)) changeInstrument(dx < 0 ? 1 : -1);
+    else changeString(dy < 0 ? 1 : -1);
+  }, { passive: true });
+  // Il "click" copre tocco, mouse, tastiera e doppio tocco di VoiceOver e TalkBack
+  touchZone.addEventListener("click", () => { if (Date.now() - swipedAt > 500) tap(); });
+
+  $("instrumentButton").addEventListener("click", () => changeInstrument(1));
+  $("stringButton").addEventListener("click", () => changeString(1));
+  $("voiceButton").addEventListener("click", () => {
+    if (!synth) return;
+    readerMode = !readerMode;
+    save("reader", readerMode);
+    refresh();
+    speak(readerMode ? "Risposte affidate al lettore di schermo." : "Voce dell'app attiva.");
+  });
+
+  window.addEventListener("keydown", e => {
+    if (e.repeat) return;
+    const moves = { ArrowRight: () => changeInstrument(1), ArrowLeft: () => changeInstrument(-1),
+                    ArrowUp: () => changeString(1), ArrowDown: () => changeString(-1) };
+    if (moves[e.key]) { e.preventDefault(); moves[e.key](); }
+    // Spazio e Invio su un pulsante sono gestiti dal pulsante stesso
+    else if ((e.key === " " || e.key === "Enter") && !e.target.closest("button")) { e.preventDefault(); tap(); }
+  });
+
+  refresh();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(err => console.error(err));
+    });
+  }
+</script>
 </body>
 </html>

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'accordatore-v1.1.0';
+const PREFIX = 'accordatore-';
+const CACHE_NAME = PREFIX + 'v1.2.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -15,23 +16,27 @@ self.addEventListener('install', (event) => {
   );
 });
 
+// Elimina solo le vecchie cache di questa app (l'origine può ospitarne altre)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((cacheNames) => Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            return caches.delete(cache);
-          }
-        })
+      .then((names) => Promise.all(
+        names.filter((n) => n.startsWith(PREFIX) && n !== CACHE_NAME).map((n) => caches.delete(n))
       ))
       .then(() => self.clients.claim())
   );
 });
 
+// Prima la rete (così arrivano gli aggiornamenti), la cache quando manca la connessione
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request)
-      .then((response) => response || fetch(event.request))
+    fetch(event.request).then((response) => {
+      if (response.ok && response.type === 'basic') {
+        const copy = response.clone();
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)));
+      }
+      return response;
+    }).catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
